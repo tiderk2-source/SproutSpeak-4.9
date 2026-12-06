@@ -54,7 +54,12 @@ class GrowingWorldTests(unittest.TestCase):
     def test_unlocked_assets_fit_and_respect_reduced_motion(self):
         b=self.board({key:3 for key in REWARDS})
         for width in (650,950,1280):
-            b.resize(width,600);QTest.qWait(80)
+            b.resize(width,600)
+            for _ in range(40):
+                if js(b,"innerWidth")==width:break
+                QTest.qWait(50)
+            self.assertEqual(js(b,"innerWidth"),width)
+            QTest.qWait(700)
             self.assertTrue(js(b,'document.documentElement.scrollWidth<=innerWidth'))
             self.assertTrue(js(b,'Array.from(document.querySelectorAll(".world-gift")).every(i=>{const r=i.getBoundingClientRect();return r.top>=0&&r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})'))
         b.set_reduced(True);QTest.qWait(50)
