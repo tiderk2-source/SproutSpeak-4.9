@@ -1,0 +1,14 @@
+{
+  "mode": "built-in image_gen",
+  "date": "2026-12-06",
+  "assets": [
+    {
+      "file": "forest-world-v1.png",
+      "prompt": "Use case: illustration-story. Asset type: production background for a Kazakh children's desktop speech-learning adventure game. Create an original premium 3D storybook forest clearing, very wide landscape 16:9, high resolution. Soft rounded leafy trees with tactile mossy foliage framing the left and right edges, turquoise blue sky and soft cumulus clouds, sunlit lime and sage grass, distant blue mountains, a light cream winding walking path from the lower left across the center toward the upper right, little flowers limited to the edges. Rich welcoming colors, cinematic yet gentle daylight, subtle material texture, polished animated-family-film game art. Keep the center 70 percent spacious and uncluttered for six interactive route markers added by code. Low horizon, depth and atmosphere. No people, no animal character, no text, no letters, no icons, no buttons, no interface, no watermark. It must work as a seamless single coherent game scene, not a collage and not a UI mockup."
+    },
+    {
+      "file": "forest-stage-v1.png",
+      "prompt": "Use case: illustration-story. Asset type: production stage background for a children's speech practice screen in a Windows desktop game. Original wide 16:9 premium soft 3D storybook scene. An empty smooth warm honey-colored wooden platform occupies the lower third. Beautiful stylized forest frames both sides: chunky curved warm tree trunks, soft rounded green and teal foliage, gentle flowers at extreme edges. Bright pale blue sky and rounded clouds in the spacious center, distant creamy sage landscape softly blurred. Soft golden morning sunlight, tactile handcrafted polished animated-movie feeling. The middle two thirds must be empty and low contrast so a word picture and large readable word can be layered by application code. Clean composition and convincing depth, no excessive tiny decorative details. No people, no characters, no lettering, no signs, no text, no symbols, no interface, no watermark."
+    }
+  ]
+}

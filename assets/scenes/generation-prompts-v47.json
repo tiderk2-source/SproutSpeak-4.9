@@ -1,0 +1,19 @@
+{
+  "mode": "built-in image_gen",
+  "date": "2026-12-06",
+  "assets": [
+    {
+      "file": "forest-library-v1.png",
+      "prompt": "Original production illustration background, landscape 16:9. A welcoming children's storybook forest word workshop, soft tactile 3D style with rounded moss green trees, honey colored wooden shelves with a few blank pastel books, a small wooden desk and a round window opening to blue sky, lime grass and tiny flowers at the edges. No people or characters. Keep left half open soft cream and sage low contrast, main beautifully detailed tree library alcove concentrated on right half. Bright gentle morning light, violet small accents, polished premium game environment, uncluttered. Match a friendly forest speech-learning adventure desktop app. No lettering, no symbols, no user interface, no watermark."
+    },
+    {
+      "file": "conversation-studio-v1.png",
+      "prompt": "Original premium editorial illustration background for an adult Kazakh speaking practice desktop application, landscape 16:9. A warm contemporary conversation studio in Astana: comfortable terracotta chair, sage sofa, pale oak desk, open book with blank pages, green houseplant, elegant arched large window with distant modern blue glass city and slender Baiterek silhouette. Afternoon sunlight, cream walls, muted teal details, refined hand-painted 3D illustration, sophisticated welcoming atmosphere, no childish toys, no people, not photorealistic. Composition main furniture and window toward the right two thirds, left third softly lit blank cream wall reserved for UI text overlays. No text, no logos, no interface, no watermark."
+    }
+  ],
+  "reference_sources": [
+    "https://limitedrungames.com/collections/ruffy-and-the-riverside",
+    "https://kocakogrenciyurdu.com/ankarada-ders-calisilabilecek-kutuphane-konseptli-kafeler-ve-kutuphaneler/"
+  ],
+  "note": "Reference images were viewed for composition only, not copied into the project."
+}

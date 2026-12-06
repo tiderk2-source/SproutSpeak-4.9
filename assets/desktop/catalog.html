@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="kk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' qrc:; style-src 'self'; img-src 'self' file:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>SproutSpeak · Сөз шеберханасы</title><link rel="stylesheet" href="catalog.css"><script defer src="qrc:///qtwebchannel/qwebchannel.js"></script><script defer src="catalog.js"></script></head>
+<body><div class="catalog-shell">
+<header><div class="intro"><h1 id="title">Жаттығулар</h1><p id="subtitle"></p></div><div class="hero-art" aria-hidden="true"></div></header>
+<div class="workspace"><section class="browse-heading"><h2 id="browse-title">Бүгін не жаттығамыз?</h2></section>
+<div class="mode-cards" role="group" aria-label="Жаттығу түрі">
+<button class="mode-card" data-kind="word" aria-pressed="true"><span class="mode-art word-art" aria-hidden="true"><span class="letter-plinth"></span><b>Қ</b></span><span class="mode-copy"><strong>Сөздер</strong><span>Тыңда. Қайтала.</span></span><span class="selected-mark" aria-hidden="true">✓</span></button>
+<button class="mode-card" data-kind="phrase" aria-pressed="false"><span class="mode-art talk-art" aria-hidden="true"><i class="bubble-back"></i><i class="bubble-front"><b></b><b></b><b></b></i></span><span class="mode-copy"><strong>Сөйлемдер</strong><span>Ойыңды жеткіз.</span></span><span class="selected-mark" aria-hidden="true">✓</span></button>
+</div>
+<section class="tools visual-tools" aria-label="Жаттығуларды іздеу">
+<label class="search"><span class="sr-only">Сөзді іздеу</span><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"></circle><path d="m15 15 6 6"></path></svg><input id="search" type="search" placeholder="Сөзді іздеу…" maxlength="100"></label>
+<details id="advanced"><summary><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"></path><circle cx="8" cy="6" r="2"></circle><circle cx="16" cy="12" r="2"></circle><circle cx="9" cy="18" r="2"></circle></svg><span>Сүзгі</span><span id="filter-count" hidden></span></summary>
+<div class="advanced-fields"><div class="filter-fields"><label>Дыбыс<select id="letter"><option value="">Барлық дыбыстар</option></select></label><label>Деңгей<select id="level"><option value="">Барлық деңгейлер</option><option>Жеңіл</option><option>Орташа</option><option>Қиын</option></select></label><label class="extra">Түрі<select id="kind"><option value="">Барлық түрлер</option><option value="word">Сөздер</option><option value="phrase">Сөйлемдер</option></select></label><label class="extra">Реті<select id="sort"><option value="asc">А → Я</option><option value="desc">Я → А</option><option value="new">Алдымен жаңа</option><option value="level">Деңгей бойынша</option></select></label></div>
+<div class="sound-strip" role="group" aria-label="Қазақ тіліне тән дыбыстар"><span>Дыбысты таңдаңыз</span><div id="sounds"></div></div><button id="close-filters" type="button">Дайын ✓</button></div></details>
+<button class="all-modes" data-kind="" aria-pressed="false">Барлығы <span aria-hidden="true">›</span></button>
+</section>
+<div class="status"><span id="count" aria-live="polite"></span><button id="reset">Сүзгіні тазалау</button></div>
+<main id="cards" aria-label="Жаттығулар"></main><p id="empty" hidden>Сөз табылмады. Іздеуді немесе дыбысты өзгертіп көр.</p>
+<footer><button id="previous">← Алдыңғы</button><span id="page" aria-live="polite"></span><button id="next">Келесі →</button></footer>
+</div></div></body></html>

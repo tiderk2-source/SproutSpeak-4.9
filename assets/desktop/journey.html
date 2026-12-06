@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="kk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' qrc:; style-src 'self'; img-src 'self' file:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>SproutSpeak · Саяхат</title>
+  <link rel="stylesheet" href="journey.css">
+  <script src="qrc:///qtwebchannel/qwebchannel.js" defer></script>
+  <script src="journey.js" defer></script>
+</head>
+<body>
+  <main id="world" class="world loading" aria-label="Саяхат картасы">
+    <div class="art" aria-hidden="true"></div>
+    <div class="shade" aria-hidden="true"></div>
+    <div class="sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <section class="mission" aria-labelledby="mission-title">
+      <div class="eyebrow"><span class="seed">✦</span><span id="eyebrow">СӨЗДЕР ӘЛЕМІ</span></div>
+      <p id="chapter" class="chapter"></p>
+      <h1 id="mission-title"></h1>
+      <p id="goal" class="goal"></p>
+      <div id="phrase-preview" class="phrase-preview"><span>АЙТЫП КӨРІҢІЗ</span><p id="sample-phrase"></p></div>
+      <div id="words" class="words" aria-label="Тараудағы сөздер"></div>
+      <div class="progress"><div id="steps" class="steps" aria-hidden="true"></div><span id="progress-text"></span></div>
+      <button id="launch" class="launch" disabled><span id="launch-text"></span><span class="play" aria-hidden="true">▶</span></button>
+      <p id="footnote" class="footnote"></p>
+    </section>
+    <nav id="trail" class="trail" aria-label="Мекенді таңдау">
+      <svg class="trail-path" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true"><path class="path-shadow" d="M85 410 C180 410 100 170 265 170 S350 420 445 420 S510 190 625 190 S700 420 805 420 S890 165 925 165"/><path class="path-line" d="M85 410 C180 410 100 170 265 170 S350 420 445 420 S510 190 625 190 S700 420 805 420 S890 165 925 165"/></svg>
+      <div id="stops" class="stops"></div>
+    </nav>
+    <div class="world-note"><span class="compass" aria-hidden="true">✧</span><span id="world-note"></span></div>
+    <nav class="episodes" id="episodes" aria-label="Оқиғаны таңдау"></nav>
+  </main>
+</body>
+</html>
