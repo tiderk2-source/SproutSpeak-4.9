@@ -405,6 +405,9 @@ class DB(BranchStoryMixin, PlansMixin, LearningMixin, RegistrationMixin, Account
                 if value == target['role']:
                     return
                 self.conn.execute('UPDATE users SET role=%s WHERE id=%s', (value, user_id))
+                if target.get('role_request_status') == 'pending':
+                    self.conn.execute('UPDATE users SET role_request_status=%s WHERE id=%s',
+                                      ('approved' if value == 'therapist' else 'rejected', user_id))
                 self.conn.execute('DELETE FROM links WHERE guardian_id=%s OR user_id=%s', (user_id, user_id))
             elif action == 'active':
                 if value not in (0, 1, False, True):

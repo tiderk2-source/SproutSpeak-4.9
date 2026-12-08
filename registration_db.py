@@ -18,6 +18,10 @@ INVALID_CODE = 'Код қате, мерзімі біткен немесе қол
 def migrate_registration(conn):
     conn.execute('''
         ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS registration_kind TEXT NOT NULL DEFAULT 'adult'
+            CHECK(registration_kind IN ('adult','parent','therapist'));
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS role_request_status TEXT NOT NULL DEFAULT ''
+            CHECK(role_request_status IN ('','pending','approved','rejected'));
         CREATE TABLE IF NOT EXISTS pending_registrations (
             challenge_hash TEXT PRIMARY KEY,
             username TEXT NOT NULL,
@@ -35,6 +39,8 @@ def migrate_registration(conn):
             expires_at TIMESTAMPTZ NOT NULL,
             used_at TIMESTAMPTZ,
             confirmed_user_id BIGINT REFERENCES users(id) ON DELETE SET NULL);
+        ALTER TABLE pending_registrations ADD COLUMN IF NOT EXISTS registration_kind TEXT NOT NULL DEFAULT 'adult'
+            CHECK(registration_kind IN ('adult','parent','therapist'));
         CREATE INDEX IF NOT EXISTS pending_registration_expiry_idx
             ON pending_registrations(created_at);
         CREATE TABLE IF NOT EXISTS registration_delivery_attempts (
@@ -132,7 +138,9 @@ class RegistrationMixin:
                                    'алты таңбалы кодты енгізіңіз.')
         return response
 
-    def begin_registration(self, username, password, full_name, email):
+    def begin_registration(self, username, password, full_name, email, registration_kind='adult'):
+        if registration_kind not in ('adult', 'parent', 'therapist'):
+            raise ValueError('Тіркелу рөлі дұрыс емес. Әкімшілік құқықтарды суперәкімші тағайындайды.')
         name, email = _profile_values(full_name, email)
         username = self._credentials(username, password)
         self._registration_cleanup()
@@ -149,10 +157,10 @@ class RegistrationMixin:
             self._registration_take_rate_slot(username.casefold(), email)
             self.conn.execute('''INSERT INTO pending_registrations
                 (challenge_hash,username,username_key,full_name,email,pw_hash,pw_salt,
-                 code_hash,code_salt,expires_at)
-                VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,CURRENT_TIMESTAMP + INTERVAL '10 minutes')''',
+                 code_hash,code_salt,registration_kind,expires_at)
+                VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,CURRENT_TIMESTAMP + INTERVAL '10 minutes')''',
                 (_challenge_hash(challenge_id), username, username.casefold(), name, email,
-                 password_hash, password_salt, code_hash, code_salt))
+                 password_hash, password_salt, code_hash, code_salt, registration_kind))
         return self._registration_deliver(challenge_id, 1, email, code)
 
     def resend_registration_code(self, challenge_id):
@@ -205,10 +213,11 @@ class RegistrationMixin:
                         # Only the stored salted password hash reaches users. Email/username
                         # unique indexes arbitrate races with admin/legacy account creation.
                         row = self.conn.execute('''INSERT INTO users
-                            (username,username_key,pw_hash,salt,role,mode,font_size,full_name,email,email_verified)
-                            VALUES(%s,%s,%s,%s,'user','adult',18,%s,%s,TRUE) RETURNING *''',
+                            (username,username_key,pw_hash,salt,role,mode,font_size,full_name,email,email_verified,registration_kind,role_request_status)
+                            VALUES(%s,%s,%s,%s,'user','adult',18,%s,%s,TRUE,%s,%s) RETURNING *''',
                             (pending['username'], pending['username_key'], pending['pw_hash'],
-                             pending['pw_salt'], pending['full_name'], pending['email'])).fetchone()
+                             pending['pw_salt'], pending['full_name'], pending['email'], pending['registration_kind'],
+                             'pending' if pending['registration_kind'] == 'therapist' else '')).fetchone()
                         actor = self._public(row)
                         self.conn.execute('''UPDATE pending_registrations SET used_at=CURRENT_TIMESTAMP,
                             confirmed_user_id=%s WHERE challenge_hash=%s''', (actor['id'], digest))
@@ -224,3 +233,24 @@ class RegistrationMixin:
         if error:
             raise ValueError(error)
         return actor
+
+    def review_role_request(self, actor, user_id, approve):
+        actor = self._require(actor, 'roles')
+        if type(approve) is not bool or user_id == actor['id']:
+            raise ValueError('Өтінімді қарау әрекеті дұрыс емес.')
+        with self.conn.transaction():
+            person = self.conn.execute('SELECT * FROM users WHERE id=%s FOR UPDATE', (user_id,)).fetchone()
+            if (not person or not person['active'] or not person['email_verified']
+                    or person['role'] != 'user' or person['mode'] != 'adult'
+                    or person['registration_kind'] != 'therapist' or person['role_request_status'] != 'pending'):
+                raise ValueError('Қарауға дайын логопед өтінімі табылмады.')
+            if approve and self.conn.execute('SELECT 1 FROM users WHERE parent_id=%s LIMIT 1', (user_id,)).fetchone():
+                raise ValueError('Балалары бар ата-ана аккаунтын логопедке ауыстыруға болмайды. Жеке қызметкер аккаунтын ашыңыз.')
+            self.conn.execute('UPDATE users SET role=%s,role_request_status=%s WHERE id=%s',
+                              ('therapist' if approve else 'user', 'approved' if approve else 'rejected', user_id))
+            if approve:
+                self.conn.execute('DELETE FROM links WHERE guardian_id=%s OR user_id=%s', (user_id, user_id))
+            self._account_audit(actor, 'role_request_reviewed',
+                                'Логопед өтінімі мақұлданды.' if approve else 'Логопед өтінімі қабылданбады.',
+                                subject_id=user_id)
+        return self._public(self.conn.execute('SELECT * FROM users WHERE id=%s', (user_id,)).fetchone())

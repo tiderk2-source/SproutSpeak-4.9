@@ -59,6 +59,10 @@ class ProfilePanel(AsyncWidget):
         self.actor = app.db.account_profile(app.actor)
         layout = QVBoxLayout(self)
         layout.addWidget(label('Логин: ' + self.actor['username']))
+        request_status = self.actor.get('role_request_status')
+        if request_status in ('pending', 'rejected'):
+            layout.addWidget(label('Логопед өтінімі: суперәкімшінің қарауында.' if request_status == 'pending'
+                                   else 'Логопед өтінімі қабылданбады. Әкімшіге хабарласыңыз.'))
         form = QFormLayout()
         self.full_name = field('Аты-жөні', self.actor.get('full_name', '')); self.full_name.setMaxLength(100)
         self.email = field('Электрондық пошта', self.actor.get('email', ''))
@@ -142,13 +146,16 @@ class MailSettingsPanel(AsyncWidget):
         self.admin = app.actor.get('role') in ('admin', 'superadmin') and app.actor.get('mode') == 'adult'
         if self.admin:
             self.mode = QComboBox(); self.mode.setAccessibleName('Пошта режимі')
-            self.mode.addItem('Gmail немесе SMTP арқылы жіберу', 'smtp')
+            self.mode.addItem('Brevo / Gmail / SMTP арқылы жіберу', 'smtp')
             self.mode.addItem('Жергілікті демонстрация — сыртқа жіберілмейді', 'local')
             self.mode.setCurrentIndex(max(0, self.mode.findData(self.mail_state.get('mode', 'local'))))
             layout.addWidget(self.mode)
             self.guide_button = QPushButton('Gmail-ді қадаммен қосу')
             self.guide_button.clicked.connect(self.show_gmail_help)
             layout.addWidget(self.guide_button)
+            brevo_guide = QPushButton('Brevo-ны қосу нұсқаулығы')
+            brevo_guide.clicked.connect(self.show_brevo_help)
+            layout.addWidget(brevo_guide)
             self.smtp_area = QWidget(); form = QFormLayout(self.smtp_area)
             self.sender = field('Жіберуші пошта', self.mail_state.get('sender', ''))
             self.username = field('SMTP пайдаланушысы', self.mail_state.get('username', ''))
@@ -159,9 +166,12 @@ class MailSettingsPanel(AsyncWidget):
             self.security = QComboBox(); self.security.setAccessibleName('Байланысты қорғау')
             self.security.addItem('STARTTLS', 'starttls'); self.security.addItem('SSL / TLS', 'ssl')
             self.security.setCurrentIndex(max(0, self.security.findData(self.mail_state.get('security', 'starttls'))))
-            self.password = field('Google қолданба құпиясөзі', password=True)
-            self.password.setPlaceholderText('Сақталған құпиясөзді сақтау үшін бос қалдырыңыз' if self.mail_state.get('has_password') else 'Google қолданба құпиясөзін осында енгізіңіз')
+            self.password = field('SMTP кілті немесе қолданба құпиясөзі', password=True)
+            self.password.setMaxLength(1024)
+            self.password.setPlaceholderText('Сақталған кілтті сақтау үшін бос қалдырыңыз' if self.mail_state.get('has_password') else 'Сервис берген SMTP кілтін енгізіңіз')
             for title, widget in [('Жіберуші пошта', self.sender), ('SMTP пайдаланушысы', self.username), ('SMTP сервері', self.host), ('Порт', self.port), ('Қорғаныс', self.security), ('Қолданба құпиясөзі', self.password)]: form.addRow(title, widget)
+            brevo = QPushButton('Brevo баптауларын қолдану'); brevo.clicked.connect(self.brevo_preset)
+            form.addRow(brevo)
             preset = QPushButton('Gmail баптауларын қолдану'); preset.clicked.connect(self.gmail_preset)
             form.addRow(preset)
             hint = help_hint('Gmail үшін екі қадамды растауды қосып, қолданба құпиясөзін жасаңыз. Құпиясөз осы Windows пайдаланушысына байланыстырылып қорғалады.','Gmail құпиясөзі туралы')
@@ -184,6 +194,30 @@ class MailSettingsPanel(AsyncWidget):
         if hasattr(self, 'test_button'):
             self.test_button.setEnabled(self.mode.currentData() == 'smtp' and
                 self.mail_state.get('mode') == 'smtp' and self.mail_state.get('configured', False))
+
+    def show_brevo_help(self):
+        dialog = QDialog(self); dialog.setWindowTitle('Brevo арқылы тіркелу хаттары')
+        dialog.resize(620, 500); body = QVBoxLayout(dialog)
+        body.addWidget(label('1. Brevo → SMTP & API → SMTP бөлімінде осы компьютерге бөлек SMTP кілтін жасаңыз. API кілтін қолданбаңыз.'))
+        body.addWidget(label('2. Brevo-да жіберуші email расталған болуы керек. Жіберуші email мен SMTP логині — бөлек өрістер.'))
+        body.addWidget(label('3. «Brevo баптауларын қолдану» басыңыз. Жіберуші email, Brevo берген SMTP логині және SMTP кілтін енгізіңіз. Сервер: smtp-relay.brevo.com · 587 · STARTTLS.'))
+        body.addWidget(label('4. Баптауды сақтап, өзіңізге сынақ хатын жіберіңіз. Тіркелуші өзінің email адресін жазады; растау коды соған келеді.'))
+        body.addWidget(label('Кілт осы Windows пайдаланушысына байланыстырылып сақталады. Кілтті, .env және mail-config.json файлдарын GitHub-қа жүктемеңіз.'))
+        link = QPushButton('Brevo SMTP нұсқаулығын ашу')
+        link.clicked.connect(lambda: QDesktopServices.openUrl(QUrl('https://help.brevo.com/hc/en-us/articles/7924908994450')))
+        body.addWidget(link)
+        close = QPushButton('Баптауға оралу'); close.clicked.connect(dialog.accept); body.addWidget(close)
+        dialog.exec()
+
+    def brevo_preset(self):
+        if self.host.text().strip().lower() != 'smtp-relay.brevo.com':
+            self.username.clear(); self.password.clear()
+        self.host.setText('smtp-relay.brevo.com'); self.port.setValue(587)
+        self.security.setCurrentIndex(self.security.findData('starttls'))
+        self.mode.setCurrentIndex(self.mode.findData('smtp'))
+        self.username.setPlaceholderText('Brevo → SMTP → Login')
+        self.password.setPlaceholderText('Brevo SMTP кілті — API кілті емес')
+        self.message('Brevo таңдалды. Жіберуші email, SMTP логині мен жаңа кілтті енгізіп, баптауды сақтаңыз.')
 
     def show_gmail_help(self):
         dialog = QDialog(self)
@@ -213,6 +247,8 @@ class MailSettingsPanel(AsyncWidget):
         dialog.exec()
 
     def gmail_preset(self):
+        if self.host.text().strip().lower() != 'smtp.gmail.com':
+            self.password.clear()
         self.host.setText('smtp.gmail.com'); self.port.setValue(587)
         self.security.setCurrentIndex(self.security.findData('starttls'))
         if self.sender.text().strip(): self.username.setText(self.sender.text().strip())
@@ -225,7 +261,7 @@ class MailSettingsPanel(AsyncWidget):
     def refresh_status(self):
         self.mail_state = self.mail_service.mail_status()
         if self.mail_state.get('mode') == 'smtp':
-            self.explanation.setText('SMTP · ' + ('Жіберуге дайын.' if self.mail_state.get('configured') else 'Жіберуші мекенжайы мен қолданба құпиясөзін баптаңыз.'))
+            self.explanation.setText('SMTP · ' + ('Баптау сақталған. Байланысты сынақ хатымен тексеріңіз.' if self.mail_state.get('configured') else self.mail_state.get('error') or 'Жіберуші мекенжайы мен SMTP кілтін баптаңыз.'))
         else:
             self.explanation.setText('Демо режим · хат сыртқы поштаға жіберілмейді.')
         if self.admin:
@@ -251,10 +287,19 @@ class MailSettingsPanel(AsyncWidget):
 
     def saved(self, result):
         self.password.clear(); self.refresh_status()
-        self.message('Пошта баптаулары сақталды. Бұл әрекет хат жібермейді. Есепті жіберу нәтижелер бетінде орындалады.')
+        self.message('Баптау сақталды. Енді «Өзіме сынақ хатын жіберу» батырмасын басыңыз.' if self.mail_state.get('mode') == 'smtp' else 'Демо режим сақталды. Сыртқы поштаға хат жіберілмейді.')
 
     def send_test(self):
         if self.busy or not self.admin: return
+        state = self.mail_service.mail_status()
+        dirty = (self.host.text().strip() != str(state.get('host', ''))
+                 or self.sender.text().strip() != state.get('sender', '')
+                 or self.username.text().strip() != state.get('username', '')
+                 or self.port.value() != state.get('port')
+                 or self.security.currentData() != state.get('security')
+                 or bool(self.password.text()))
+        if dirty:
+            return self.message('Алдымен өзгертілген пошта баптауларын сақтаңыз.', True)
         try:
             actor = self.app.db.current(self.app.actor)
         except (ValueError, DatabaseError):

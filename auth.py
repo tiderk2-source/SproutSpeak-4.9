@@ -38,6 +38,8 @@ STYLE = """
 #auth QPushButton#authChoice[guest="true"] { min-height: 90px; }
 #auth QLineEdit { background: #FFFFFF; color: #202642; border: 2px solid #E2E3EF; border-radius: 10px; padding: 8px 12px; min-height: 30px; selection-background-color: #E4EEF0; selection-color: #202642; }
 #auth QLineEdit:focus { border-color: #355F72; }
+#auth QComboBox { background: #FFFFFF; color: #202642; border: 2px solid #E2E3EF; border-radius: 10px; padding: 8px 12px; min-height: 30px; }
+#auth QComboBox:focus { border-color: #355F72; }
 #auth QPushButton#authEye { background: transparent; border: 2px solid transparent; border-radius: 8px; min-width: 32px; max-width: 32px; min-height: 32px; max-height: 32px; padding: 0; }
 #auth QPushButton#authEye:focus, #auth QPushButton#authEye:hover { background: #E4EEF0; border-color: #355F72; }
 #auth QPushButton#authLink { border-color: transparent; color: #355F72; background: transparent; min-height: 36px; }
@@ -176,7 +178,7 @@ class AuthView(QWidget):
             page = QWidget(); body = QVBoxLayout(page)
             body.setContentsMargins(0, 0, 0, 0); body.setSpacing(12)
             heading=QHBoxLayout();heading.addWidget(text(title,'authHeading'),1)
-            if kind=='register':subtitle+=' Логопед аккаунтын әкімші ашады.'
+            if kind=='register':subtitle+=' Логопед өтінімін суперәкімші мақұлдайды.'
             heading.addWidget(info_button(subtitle));body.addLayout(heading)
             self.errors[kind] = text('', 'authError'); body.addWidget(self.errors[kind])
             self.errors[kind].hide(); self.pages[kind] = page
@@ -205,6 +207,15 @@ class AuthView(QWidget):
             self.build_reset_form(kind, body)
             return
         self.fields[kind] = {}
+        if kind == 'register':
+            body.addWidget(text('Рөліңіз', 'authFieldLabel'))
+            self.registration_role = QComboBox()
+            self.registration_role.setAccessibleName('Тіркелу рөлі')
+            self.registration_role.addItem('Ересек — өзім жаттығамын', 'adult')
+            self.registration_role.addItem('Ата-ана — балама көмектесемін', 'parent')
+            self.registration_role.addItem('Логопед — өтінім жіберу', 'therapist')
+            self.registration_role.setToolTip('Бала профилі ата-ана кабинетінде қосылады. Логопед құқығы өтінім мақұлданған соң ашылады. Әкімшілік рөлдерді суперәкімші тағайындайды.')
+            body.addWidget(self.registration_role)
         definitions = ([('full_name', 'Аты-жөніңіз'), ('email', 'Электрондық пошта')] if kind == 'register' else []) + [('username', 'Логин' if kind == 'register' else 'Электрондық пошта немесе логин'), ('password', 'Құпиясөз')] + ([('confirm', 'Құпиясөзді қайталаңыз')] if kind == 'register' else [])
         form_grid=QGridLayout() if kind=='register' else None
         positions={'full_name':(0,0,1),'email':(0,1,1),'username':(2,0,2),'password':(4,0,1),'confirm':(4,1,1)}
@@ -359,6 +370,9 @@ class AuthView(QWidget):
     def registration_confirmed(self, actor):
         self.clear_pending_registration()
         self.fields['login']['password'].clear()
+        if actor.get('role_request_status') == 'pending':
+            QMessageBox.information(self, 'Өтінім жіберілді',
+                'Поштаңыз расталды. Логопед өтінімін суперәкімші қарайды. Әзірге жеке жаттығулар қолжетімді.')
         self.app.enter(actor)
 
     def resend_registration(self):
@@ -506,7 +520,8 @@ class AuthView(QWidget):
                 return self.show_error('Құпиясөздер сәйкес келмейді.')
             full_name, email = values['full_name'].text().strip(), values['email'].text().strip()
             if not full_name or not email: return self.show_error('Аты-жөніңізді және электрондық поштаны енгізіңіз.')
-            callback = lambda: self.app.db.run_isolated('begin_registration', username, password, full_name, email)
+            registration_kind = self.registration_role.currentData()
+            callback = lambda: self.app.db.run_isolated('begin_registration', username, password, full_name, email, registration_kind)
             self.request(callback, self.buttons[kind], lambda result: self.registration_requested(email, result))
             return
         else:

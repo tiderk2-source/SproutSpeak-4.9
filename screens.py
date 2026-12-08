@@ -543,8 +543,9 @@ def users(app, arg):
     full = app.db.permissions(app.actor, 'roles')
     if full:
         layout.addWidget(button('+ Аккаунт қосу', lambda: account_dialog(app), True))
-    table = data_table(['Логин', 'Рөл', 'Режим', 'Күй'],
-        [(p['username'], ROLES[p['role']], 'Бала' if p['mode'] == 'child' else 'Ересек', 'Белсенді' if p['active'] else 'Бұғатталған') for p in people])
+    request_labels = {'pending': 'Логопед · күтілуде', 'approved': 'Мақұлданды', 'rejected': 'Қабылданбады'}
+    table = data_table(['Логин', 'Рөл', 'Режим', 'Күй', 'Өтінім'],
+        [(p['username'], ROLES[p['role']], 'Бала' if p['mode'] == 'child' else 'Ересек', 'Белсенді' if p['active'] else 'Бұғатталған', request_labels.get(p.get('role_request_status'), '—')) for p in people])
     search=QLineEdit();search.setPlaceholderText('Аты немесе логині бойынша іздеу');search.setAccessibleName('Пайдаланушыны іздеу')
     role_filter=QComboBox();role_filter.addItem('Барлық рөлдер','')
     for key,caption in ROLES.items():
@@ -574,11 +575,21 @@ def users(app, arg):
     remove = button('Аккаунтты жою', lambda: change('delete'))
     layout.addLayout(line(block, reset))
     layout.addLayout(line(role, remove))
+    def review_request(approve):
+        person = selected()
+        if person and confirm(app, 'Логопед өтінімін мақұлдайсыз ба?' if approve else 'Логопед өтінімін қабылдамайсыз ба?'):
+            if app.attempt(lambda: app.db.review_role_request(app.actor, person['id'], approve)):
+                app.refresh()
+    approve_request = button('Логопедті мақұлдау', lambda: review_request(True))
+    reject_request = button('Өтінімді қабылдамау', lambda: review_request(False))
+    layout.addLayout(line(approve_request, reject_request))
     def selection():
         person = selected()
         allowed = bool(person and (full or app.db.permissions(app.actor, 'stats') and person['role'] in ('user', 'therapist')))
         self_account = bool(person and person['id'] == app.actor['id'])
         last_super = bool(person and person['role'] == 'superadmin' and sum(p['role'] == 'superadmin' and p['active'] for p in people) <= 1)
+        pending = bool(full and person and not self_account and person['active'] and person['role'] == 'user' and person.get('role_request_status') == 'pending')
+        approve_request.setVisible(pending); reject_request.setVisible(pending)
         block.setVisible(allowed and not self_account and not last_super)
         reset.setVisible(allowed)
         role.setVisible(allowed and full and not self_account and not last_super)

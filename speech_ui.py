@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from PySide6.QtCore import Qt, QSize, QThread, QTimer, Signal, Slot
 from PySide6.QtGui import QAccessible, QAccessibleAnnouncementEvent
-from PySide6.QtWidgets import QApplication, QLabel, QProgressBar, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QLabel, QProgressBar, QPushButton, QVBoxLayout, QWidget, QComboBox
 from db import DatabaseError
 from speech_engine import analyze_file, model_ready
 
@@ -99,6 +99,20 @@ class SpeechPanel(QWidget):
         self.action.setIcon(action_icon('mic', True)); self.action.setIconSize(QSize(28, 28))
         self.action.setAccessibleName(self.action.text()); self.action.clicked.connect(self.toggle)
         layout.addWidget(self.action, 0, Qt.AlignHCenter)
+        self.microphone = QComboBox()
+        self.microphone.setAccessibleName('Жазуға арналған микрофон')
+        self.microphone.addItem('Микрофон: автоматты таңдау', None)
+        try:
+            import sounddevice as sd
+            for index, device in enumerate(sd.query_devices()):
+                if device['max_input_channels'] > 0:
+                    self.microphone.addItem(device['name'], index)
+            selected = self.microphone.findData(getattr(app, '_microphone_device', None))
+            self.microphone.setCurrentIndex(max(0, selected))
+        except Exception:
+            pass
+        self.microphone.currentIndexChanged.connect(lambda: setattr(app, '_microphone_device', self.microphone.currentData()))
+        layout.addWidget(self.microphone)
         self.retry = QPushButton('Нәтижені қайта сақтау'); self.retry.hide(); self.retry.clicked.connect(self.persist)
         layout.addWidget(self.retry)
         self.cancel_button = QPushButton('Бас тарту'); self.cancel_button.hide()
@@ -137,7 +151,8 @@ class SpeechPanel(QWidget):
             self.frames = []; self.result = None; self.saved = False; self.overflow = False; self.cancelled = False
             self.captured_samples = 0
             self.retry.hide()
-            device = sd.query_devices(kind='input')
+            selected_device = self.microphone.currentData()
+            device = sd.query_devices(selected_device, kind='input')
             self.rate = int(device['default_samplerate'])
             def callback(data, count, timing, status):
                 if self.captured_samples + count > self.rate * self.limit_seconds:
@@ -146,8 +161,9 @@ class SpeechPanel(QWidget):
                 self.overflow = self.overflow or bool(status)
                 self.frames.append(data.copy())
                 self.level_value = min(100, int(float(np.sqrt(np.mean(data ** 2))) * 550))
-            self.stream = sd.InputStream(samplerate=self.rate, channels=1, dtype='float32', callback=callback)
+            self.stream = sd.InputStream(device=selected_device, samplerate=self.rate, channels=1, dtype='float32', callback=callback)
             self.stream.start(); self.started = time.monotonic(); self.timer.start()
+            self.microphone.setEnabled(False)
             self.app._recording = True; self.app._recording_panel = self; self.recording_changed.emit(True)
             self.cancel_button.show()
             self.action.setText('Тоқтату'); self.action.setAccessibleName('Жазбаны тоқтату')
@@ -164,6 +180,7 @@ class SpeechPanel(QWidget):
             self.stop_recording()
 
     def cancel_recording(self):
+        self.microphone.setEnabled(True)
         self.processing.hide()
         self.timer.stop()
         if self.stream:
@@ -190,6 +207,7 @@ class SpeechPanel(QWidget):
 
     def stop_recording(self):
         import numpy as np
+        self.microphone.setEnabled(True)
         self.timer.stop()
         if not self.stream:
             return
@@ -275,7 +293,7 @@ class SpeechPanel(QWidget):
         if result['status'] == 'scored':
             self.status.setText('Мен «%s» деп түсіндім · сәйкестік %s/5' % (result['transcript'], result['stars']))
         else:
-            self.status.setText({'silent': 'Дауыс естілмеді. Қайта айтып көр.',
+            self.status.setText({'silent': 'Дауыс тым әлсіз. Төменнен микрофонды таңдап, жақынырақ айтып көр.',
                                  'clipped': 'Дыбыс тым қатты. Микрофоннан сәл алыста.',
                                  'uncertain': 'Сөзді анық тани алмадым. Бірге тағы айтайық.'}[result['status']])
         self.action.setText('Тағы айтамын' if self.child else 'Қайта жазу')

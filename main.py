@@ -134,7 +134,7 @@ class SproutSpeak(QWidget):
         if actor.get('id'):
             self.db.audit_event(actor, 'login', 'Аккаунтқа кіру.')
         family = actor.get('role') == 'user' and actor.get('mode') == 'adult'
-        self.adult_workspace = 'family' if family and self.db.children(actor) else 'self'
+        self.adult_workspace = 'family' if family and (actor.get('registration_kind') == 'parent' or self.db.children(actor)) else 'self'
         self.show_page('family' if self.adult_workspace == 'family' else 'home')
 
     def switch_workspace(self):

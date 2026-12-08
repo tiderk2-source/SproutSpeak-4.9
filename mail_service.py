@@ -130,6 +130,11 @@ def _validate_settings(values):
         raise ValueError('Gmail адресі мен қолданба құпиясөзін енгізіңіз.')
     if bool(values['username']) != bool(values['has_password']):
         raise ValueError('SMTP логині мен қолданба құпиясөзі бірге берілуі керек.')
+    if host.lower() == 'smtp-relay.brevo.com':
+        if not values['username'] or not values['has_password']:
+            raise ValueError('Brevo берген SMTP логині мен SMTP кілтін енгізіңіз. API кілтін қолданбаңыз.')
+        if values['sender'].lower().endswith('@smtp-brevo.com'):
+            raise ValueError('Жіберуші поштаға Brevo-да расталған email енгізіңіз. SMTP логині жіберуші адресі емес.')
 
 
 def mail_status():
@@ -250,6 +255,8 @@ def send_message(recipient, subject, body, attachment=None):
         if str(settings['host']).strip().lower() == 'smtp.gmail.com':
             raise ValueError('Gmail кіруді қабылдамады' + code + '. Google аккаунтында екі қадамды растауды қосып, '
                              'жаңа 16 таңбалы қолданба құпиясөзін жасаңыз. Оны Пошта баптауына енгізіп, қайта сақтаңыз.') from None
+        if str(settings['host']).strip().lower() == 'smtp-relay.brevo.com':
+            raise ValueError('Brevo кіруді қабылдамады' + code + '. Brevo → SMTP & API → SMTP бөліміндегі Login пен SMTP кілтін енгізіңіз. API кілті жарамайды.') from None
         raise ValueError('SMTP сервері кіруді қабылдамады' + code +
                          '. SMTP логині мен осы сервис берген құпиясөзді немесе SMTP кілтін тексеріңіз.') from None
     except smtplib.SMTPServerDisconnected:
@@ -260,6 +267,10 @@ def send_message(recipient, subject, body, attachment=None):
             raise ValueError('SMTP серверіне кіру кезінде байланыс үзілді. Қосылымды, SMTP логині мен '
                              'осы сервис берген құпиясөзді немесе SMTP кілтін тексеріңіз.') from None
         raise ValueError('Хат SMTP арқылы жіберілмеді. Сервер, қосылым және қолданба құпиясөзін тексеріңіз.') from None
+    except (smtplib.SMTPSenderRefused, smtplib.SMTPDataError):
+        if str(settings['host']).strip().lower() == 'smtp-relay.brevo.com':
+            raise ValueError('Brevo хатты қабылдамады. Жіберуші email расталғанын, SMTP қызметі қосылғанын және жіберу лимитін тексеріңіз.') from None
+        raise ValueError('SMTP сервері хатты қабылдамады. Жіберуші адресі мен сервис баптауын тексеріңіз.') from None
     except (OSError, smtplib.SMTPException):
         raise ValueError('Хат SMTP арқылы жіберілмеді. Сервер, қосылым және қолданба құпиясөзін тексеріңіз.') from None
     return {'mode': 'smtp', 'message': 'SMTP сервері хатты қабылдады. Алушының кіріс және спам қалтасын тексеріңіз.'}
